@@ -1,0 +1,38 @@
+basePath: /
+definitions:
+  main.healthResponse:
+    properties:
+      database:
+        example: up
+        type: string
+      status:
+        example: ok
+        type: string
+    type: object
+info:
+  contact: {}
+  description: REST API for LocalLoop — local event discovery and free RSVP platform.
+  title: LocalLoop API
+  version: "1.0"
+paths:
+  /health:
+    get:
+      description: Returns the status of the API server and PostgreSQL connection.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.healthResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/main.healthResponse'
+      summary: Check API and database health
+      tags:
+      - health
+schemes:
+- http
+- https
+swagger: "2.0"

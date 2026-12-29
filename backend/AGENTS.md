@@ -23,6 +23,7 @@
 - Enforce authorization in backend code; frontend role checks are not a security boundary.
 - Handle event capacity and registration changes atomically in PostgreSQL so concurrent requests cannot exceed capacity.
 - Return consistent, intentional HTTP status codes and error responses. Do not expose credentials, connection strings, or internal database details to clients.
+- Document every new or updated Gin handler with Swaggo annotations (`@Summary`, `@Tags`, `@Accept`, `@Produce`, `@Param`, `@Success`, `@Failure`, `@Router`) and regenerate `docs/` with `go generate ./...` (or `swag init -g cmd/api/main.go -d cmd/api,internal -o docs`) so `/swagger/index.html` stays in sync.
 
 ## Configuration and secrets
 

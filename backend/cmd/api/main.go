@@ -12,10 +12,55 @@ import (
 	"localloop/backend/internal/config"
 	"localloop/backend/internal/db"
 
+	_ "localloop/backend/docs"
+
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
+type healthResponse struct {
+	Status   string `json:"status" example:"ok"`
+	Database string `json:"database" example:"up"`
+}
+
+// healthHandler godoc
+// @Summary      Check API and database health
+// @Description  Returns the status of the API server and PostgreSQL connection.
+// @Tags         health
+// @Produce      json
+// @Success      200  {object}  healthResponse
+// @Failure      503  {object}  healthResponse
+// @Router       /health [get]
+func healthHandler(pool *pgxpool.Pool, timeout time.Duration) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		pingCtx, pingCancel := context.WithTimeout(c.Request.Context(), timeout)
+		defer pingCancel()
+
+		if err := pool.Ping(pingCtx); err != nil {
+			c.JSON(http.StatusServiceUnavailable, healthResponse{
+				Status:   "error",
+				Database: "down",
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, healthResponse{
+			Status:   "ok",
+			Database: "up",
+		})
+	}
+}
+
+//go:generate swag init -g main.go -d .,../../internal -o ../../docs
+
+// @title        LocalLoop API
+// @version      1.0
+// @description  REST API for LocalLoop — local event discovery and free RSVP platform.
+// @BasePath     /
+// @schemes      http https
 func main() {
 	// Load whichever local env file exists. Existing process variables take precedence.
 	_ = godotenv.Load(".env", "backend/.env")
@@ -39,23 +84,8 @@ func main() {
 	defer pool.Close()
 
 	r := gin.Default()
-	r.GET("/health", func(c *gin.Context) {
-		pingCtx, pingCancel := context.WithTimeout(c.Request.Context(), cfg.DatabaseHealthTimeout)
-		defer pingCancel()
-
-		if err := pool.Ping(pingCtx); err != nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{
-				"status":   "error",
-				"database": "down",
-			})
-			return
-		}
-
-		c.JSON(http.StatusOK, gin.H{
-			"status":   "ok",
-			"database": "up",
-		})
-	})
+	r.GET("/health", healthHandler(pool, cfg.DatabaseHealthTimeout))
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,
